@@ -1,26 +1,35 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Identidade visual TIC RMG */
+  --brand-green: #d9ead3;
+  --brand-dark: #333f48;
+  --brand-blue: #3b719f;
+  --brand-accent-yellow: #f1c232;
+  --brand-accent-green: #93c47d;
+  --brand-accent-blue: #6fa8dc;
+  --brand-accent-red: #e06666;
+
+  --background: var(--brand-green);
+  --foreground: var(--brand-dark);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-brand-green: var(--brand-green);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-accent-yellow: var(--brand-accent-yellow);
+  --color-brand-accent-green: var(--brand-accent-green);
+  --color-brand-accent-blue: var(--brand-accent-blue);
+  --color-brand-accent-red: var(--brand-accent-red);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
