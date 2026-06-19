@@ -4,10 +4,6 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { resolveSourceLabel } from "@/lib/login-source";
 import {
-  isTestAdmin,
-  resolveTelegramUserId,
-} from "@/lib/test-admin";
-import {
   extractTelegramUserId,
   waitForTelegramWebApp,
 } from "@/lib/telegram-webapp";
@@ -27,40 +23,22 @@ export function LoginForm() {
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [detectedTelegramUserId, setDetectedTelegramUserId] = useState<
-    number | null
-  >(null);
-  const [telegramReady, setTelegramReady] = useState(false);
+  const [telegramUserId, setTelegramUserId] = useState<number | null>(null);
 
-  const { effectiveUserId, isTestMode } = resolveTelegramUserId(
-    detectedTelegramUserId,
-    IS_DEV,
-  );
-
-  const showTestBanner =
-    isTestMode || (IS_DEV && isTestAdmin(detectedTelegramUserId));
-
-  // Inicializa o Telegram WebApp e extrai telegramUserId
+  // Tenta obter o ID do Telegram quando disponível (opcional)
   useEffect(() => {
     let cancelled = false;
 
     void waitForTelegramWebApp().then((webApp) => {
-      if (cancelled) return;
-
-      if (!webApp) {
-        setTelegramReady(true);
-        return;
-      }
+      if (cancelled || !webApp) return;
 
       webApp.ready();
       webApp.expand();
 
       const userId = extractTelegramUserId(webApp);
       if (userId !== null) {
-        setDetectedTelegramUserId(userId);
+        setTelegramUserId(userId);
       }
-
-      setTelegramReady(true);
     });
 
     return () => {
@@ -70,21 +48,12 @@ export function LoginForm() {
 
   const isFormBlocked = !hasValidSource;
   const canSubmit =
-    hasValidSource &&
-    username.trim().length > 0 &&
-    password.length > 0 &&
-    effectiveUserId !== null;
-
-  const showTelegramError =
-    telegramReady &&
-    detectedTelegramUserId === null &&
-    !isTestMode &&
-    hasValidSource;
+    hasValidSource && username.trim().length > 0 && password.length > 0;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!canSubmit || !sourceParam || effectiveUserId === null) {
+    if (!canSubmit || !sourceParam) {
       return;
     }
 
@@ -92,7 +61,7 @@ export function LoginForm() {
       username: username.trim(),
       password,
       source: sourceParam.trim(),
-      telegramUserId: effectiveUserId,
+      telegramUserId,
     };
 
     const payloadJson = JSON.stringify(payload);
@@ -101,7 +70,6 @@ export function LoginForm() {
       window.Telegram.WebApp.sendData(payloadJson);
       window.Telegram.WebApp.close();
     } else if (IS_DEV) {
-      // Fallback dev: exibe payload quando fora da WebView do Telegram
       alert(payloadJson);
     }
   };
@@ -110,15 +78,6 @@ export function LoginForm() {
     <div className="flex flex-1 items-center justify-center px-4 py-8">
       <div className="w-full max-w-sm">
         <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-          {showTestBanner && (
-            <div
-              role="status"
-              className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800"
-            >
-              Modo teste — admin master
-            </div>
-          )}
-
           <header className="mb-6 text-center">
             <p className="text-xs font-semibold uppercase tracking-wider text-sky-600">
               Bot GLPI
@@ -193,13 +152,6 @@ export function LoginForm() {
                 placeholder="Digite sua senha"
               />
             </div>
-
-            {showTelegramError && (
-              <p role="alert" className="text-xs text-amber-700">
-                Não foi possível identificar o usuário do Telegram. Abra esta
-                tela pelo botão do bot.
-              </p>
-            )}
 
             <button
               type="submit"
