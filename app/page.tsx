@@ -7,18 +7,78 @@ import { useSearchParams } from "next/navigation";
 declare global {
   interface Window {
     Telegram?: {
-      WebApp: {
-        ready: () => void;
-        expand: () => void;
-        sendData: (data: string) => void;
-        initDataUnsafe: {
-          user?: {
-            id: number;
-          };
-        };
-      };
+      WebApp: TelegramWebApp;
     };
   }
+}
+
+interface TelegramWebApp {
+  ready: () => void;
+  expand: () => void;
+  sendData: (data: string) => void;
+  initData: string;
+  initDataUnsafe: {
+    user?: {
+      id: number | string;
+    };
+  };
+}
+
+/** Extrai o ID do usuário a partir de initDataUnsafe ou, em fallback, do initData assinado */
+function extractTelegramUserId(webApp: TelegramWebApp): number | null {
+  const unsafeId = webApp.initDataUnsafe?.user?.id;
+
+  if (typeof unsafeId === "number" && Number.isFinite(unsafeId)) {
+    return unsafeId;
+  }
+
+  if (typeof unsafeId === "string" && unsafeId.trim()) {
+    const parsed = Number(unsafeId);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+
+  if (!webApp.initData) {
+    return null;
+  }
+
+  try {
+    const userJson = new URLSearchParams(webApp.initData).get("user");
+    if (!userJson) return null;
+
+    const user = JSON.parse(userJson) as { id?: number | string };
+    if (typeof user.id === "number" && Number.isFinite(user.id)) {
+      return user.id;
+    }
+    if (typeof user.id === "string" && user.id.trim()) {
+      const parsed = Number(user.id);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+/** Aguarda o script do Telegram ficar disponível (evita falha por timing no carregamento) */
+function waitForTelegramWebApp(timeoutMs = 8000): Promise<TelegramWebApp | null> {
+  return new Promise((resolve) => {
+    const existing = window.Telegram?.WebApp;
+    if (existing) {
+      resolve(existing);
+      return;
+    }
+
+    const startedAt = Date.now();
+
+    const intervalId = window.setInterval(() => {
+      const webApp = window.Telegram?.WebApp;
+      if (webApp || Date.now() - startedAt >= timeoutMs) {
+        window.clearInterval(intervalId);
+        resolve(webApp ?? null);
+      }
+    }, 50);
+  });
 }
 
 /** Mapeia o valor do parâmetro `source` da URL para o rótulo exibido na interface */
@@ -52,24 +112,32 @@ function LoginForm() {
   const [telegramUserId, setTelegramUserId] = useState<number | null>(null);
   const [telegramReady, setTelegramReady] = useState(false);
 
-  // Inicializa o Telegram WebApp e extrai o ID do usuário via initDataUnsafe
+  // Inicializa o Telegram WebApp e extrai o ID do usuário via initDataUnsafe / initData
   useEffect(() => {
-    const webApp = window.Telegram?.WebApp;
+    let cancelled = false;
 
-    if (!webApp) {
+    void waitForTelegramWebApp().then((webApp) => {
+      if (cancelled) return;
+
+      if (!webApp) {
+        setTelegramReady(true);
+        return;
+      }
+
+      webApp.ready();
+      webApp.expand();
+
+      const userId = extractTelegramUserId(webApp);
+      if (userId !== null) {
+        setTelegramUserId(userId);
+      }
+
       setTelegramReady(true);
-      return;
-    }
+    });
 
-    webApp.ready();
-    webApp.expand();
-
-    const userId = webApp.initDataUnsafe?.user?.id;
-    if (typeof userId === "number") {
-      setTelegramUserId(userId);
-    }
-
-    setTelegramReady(true);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const isFormBlocked = !hasValidSource;

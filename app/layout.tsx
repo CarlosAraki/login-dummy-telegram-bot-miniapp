@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -28,11 +29,12 @@ export default function RootLayout({
       lang="pt-BR"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head>
-        {/* Script oficial do Telegram Web App — expõe window.Telegram.WebApp */}
-        <script src="https://telegram.org/js/telegram-web-app.js" defer />
-      </head>
       <body className="min-h-full flex flex-col bg-zinc-50 text-zinc-900">
+        {/* Carrega antes da hidratação do React para evitar race condition com window.Telegram */}
+        <Script
+          src="https://telegram.org/js/telegram-web-app.js"
+          strategy="beforeInteractive"
+        />
         {children}
       </body>
     </html>
